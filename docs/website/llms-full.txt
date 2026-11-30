@@ -1,0 +1,201 @@
+# SOCBench
+
+> SOCBench is an open benchmark and set of harnesses for AI in cybersecurity operations (SOC work). It scores AI systems on four dimensions: efficacy, cost, latency, and reliability. Two capabilities are live: Detection and Vulnerability detection and patching (PatchLoop). Source: https://github.com/DeepTempo/socbench (Apache-2.0; PatchLoop is MIT). Website: https://socbench.org. Maintained by DeepTempo (https://deeptempo.ai).
+
+This file contains the full text of socbench.org in Markdown for language models and agents. The short index is at https://socbench.org/llms.txt.
+
+---
+
+## Overview
+
+Source: https://socbench.org/
+
+What you can't measure, you can't improve. What you can't measure, you also can't validate. AI in cybersecurity operations is outpacing both. Vendors ship new agents faster than anyone can compare them on telemetry that resembles what defenders actually see.
+
+SOCBench is being built to be that benchmark: exhaustive and open, putting AI systems through the actual work a SOC does (detection, triage, investigation, hunting, detection engineering, threat intelligence) and scoring them on the dimensions that decide whether anyone can ship them.
+
+SOCBench grew out of work that DeepTempo does to validate and improve their LogLM and the open-source AI-SOC Vigil (https://github.com/Vigil-SOC/vigil). Everyone is welcome to contribute and to help lead the project.
+
+### Scoring dimensions
+
+| Dimension | Question | Metrics |
+|---|---|---|
+| Efficacy | Does it get the right answer? | F1, precision, recall, verdict accuracy |
+| Cost | What does it actually take to run? | USD per alert, token economics |
+| Latency | How fast does it respond? | MTTD, P50, P95 |
+| Reliability | Does it return well-formed output, every time, within budget? | Completion rate, defect rate |
+
+### Capabilities and roadmap
+
+| Capability | Status | Scope |
+|---|---|---|
+| Detection | Live | Classify flows, logs, or alerts as malicious or benign (the core work of the monitoring tier) |
+| Vulnerability detection and patching | Live | Identify exploitable vulnerabilities, prioritize by risk, propose or apply patches (PatchLoop) |
+| Triage and escalation | Roadmap | Rank alerts, dedupe, decide what gets paged and what gets closed |
+| Investigation and DFIR | Roadmap | Multi-step reasoning over evidence; timeline reconstruction and root-cause attribution |
+| Threat hunting | Roadmap | Proactive search across telemetry for adversary TTPs without a triggering alert |
+| Detection engineering | Roadmap | Synthesize rules and queries, explain false positives, propose detection coverage |
+| Threat intelligence | Roadmap | IOC enrichment, threat-actor attribution, MITRE ATT&CK mapping |
+| Response and remediation | Exploring | Execute playbooks, recommend containment, draft customer-facing comms |
+
+Live = published results. Roadmap = scoped, not yet measured. Exploring = open question whether a clean benchmark is possible.
+
+---
+
+## Detection
+
+Source: https://socbench.org/detection/
+
+The Detection benchmark scores three lanes on 1,205 evaluation units:
+
+- Frontier LLMs: Claude Opus 4.7, GPT-5.4, Gemini 2.5 Pro.
+- Open weights: Foundation-Sec-8B, Seneca-QwQ-32B, GLM 5.2.
+- Foundation model for cybersecurity: LogLM, DeepTempo's encoder-only model.
+
+All LLMs run in the same detection harness: four analyst personas with network-flow tools submitting per-unit verdicts. LogLM scores sequences directly, projected onto the eval-unit class prior.
+
+### Leaderboard
+
+| System | Lane | Verdict F1 | Per-flow F1 | Note |
+|---|---|---|---|---|
+| LogLM (DeepTempo, projected) | Purpose-built | 0.95 | 0.99 | Overall winner, under $0.0001 per alert |
+| claude-opus-4-7 (Anthropic) | Frontier LLM | 0.93 | 0.65 | Best LLM (soc_analyst) |
+| gemini-2.5-pro (Google) | Frontier LLM | 0.88 | 0.52 | Most balanced (soc_analyst) |
+| gpt-5.4 (OpenAI) | Frontier LLM | 0.86 | 0.44 | Best ops (threat_analyst) |
+| Foundation-Sec-8B | Open weights | 0.75 | 0.37 | threat_analyst |
+| Seneca-QwQ-32B | Open weights | 0.73 | 0.46 | soc_analyst |
+| GLM 5.2 | Open weights | 0.48 | 0.55 | soc_analyst; reached only 328 of 1,205 units (27%), so not representative at full coverage |
+
+Best per contract dimension (LLMs only, across 24 LLM x persona configurations):
+
+- Best efficacy: Anthropic, soc_analyst: 0.93 verdict F1, 0.65 per-flow F1.
+- Lowest cost: Foundation-Sec-8B, soc_analyst: $0.006 per alert ($7.10 total for 1,205 units).
+- Most reliable: OpenAI, detection_engineer: 99.3% completion rate.
+
+### Why cost matters
+
+At one million alerts a day, the cheapest LLM stack ($0.057 per alert) is roughly $60,000 of inference every day, before a single analyst looks at the output. At telco scale (a large telco in the Vigil community reports about 70 million flow events per minute, roughly 2 billion alerts per day at 50 flows per alert), the LLM bill runs to $114M per day at the cheapest provider and about $302M at the priciest.
+
+### Methodology
+
+SOCBench starts with a labeled NetFlow corpus provided in the repository. Similar approaches on other log types are planned. A per-provider score is calculated in seven deterministic, content-addressed steps. Same corpus plus same seed gives the same numbers.
+
+1. Ingest dataset: 757K flow records from 8 labeled sources.
+2. Build index: normalize, assign flow IDs, deterministic content hash.
+3. Construct eval units: pair_timeline and host_egress units.
+4. Stratified sample: 1,205 of 17,371 units across 6 strata.
+5. Agent loop: 4 personas with persona-scoped read-only tools, ReAct-style, budgeted.
+6. Score vs gold: F1 at flow, pair, and host level against held-out labels.
+7. Aggregate and compare: per-provider leaderboard on efficacy, reliability, and cost.
+
+### Personas and tools
+
+Each persona has its own turn, tool-call, and wall-clock budget and a defined toolset. Higher-tier personas inherit everything below them.
+
+| Tool | soc_analyst | threat_analyst | adversary_hunter | detection_engineer |
+|---|---|---|---|---|
+| list_pairs | yes | yes | yes | yes |
+| get_pair_timeline | yes | yes | yes | yes |
+| get_flows | yes | yes | yes | yes |
+| host_rollup | yes | yes | yes | yes |
+| submit_assessment | yes | yes | yes | yes |
+| top_destinations | no | yes | yes | yes |
+| pair_stats | no | yes | yes | yes |
+| port_proto_matrix | no | no | yes | yes |
+| rarity_stats | no | no | yes | yes |
+| Budget (turns / calls / wall clock) | 4 / 6 / 60s | 8 / 12 / 120s | 10 / 16 / 150s | 12 / 20 / 180s |
+
+OpenAI receives a 1.5x persona-budget multiplier (its reasoning chains are longer; without it, large host_egress units exhaust budgets before submission). Disclosed for fair comparison.
+
+### Run provenance
+
+| Provider | Run ID | Units | Renderings | Cost |
+|---|---|---|---|---|
+| anthropic | 20260604T011942Z_full_main_anthropic_4bc5181b_632cbb | 1,205 | 4,814 | $724.82 |
+| openai | 20260604T012213Z_full_main_openai_4bc5181b_0b1f4c | 1,500 | 6,000 | $328.59 |
+| gemini | 20260604T012407Z_full_main_gemini_4bc5181b_e4a9c6 | 1,500 | 6,000 | $355.13 |
+
+A full run (about 1,500 units x 4 personas x 3 providers) costs roughly $1,300 to $1,500 in LLM spend. A smoke run (8 units) is under $10, or free with the mock provider.
+
+---
+
+## PatchLoop: Vulnerability Detection and Patching Harness
+
+Source: https://socbench.org/patchloop/
+
+PatchLoop is a verification-loop remediation harness for security findings. Verify with the machinery that raised the alert: propose a patch, apply it, verify it with your own detectors, feed the verbatim failure back to the model, and repair on top of the patched state. Bounded attempts, typed errors, fail-fast verification. It is a standalone TypeScript project (Node 20+, built on Effect), MIT-licensed, at https://github.com/DeepTempo/socbench/tree/main/src/socbench/patchloop.
+
+### Results on PatchEval (original)
+
+PatchEval (ByteDance) is a benchmark of 230 real-world CVEs from 2015 to 2025 across Go, JavaScript, and Python. Each case ships as a Docker image containing the vulnerable repo and a validation entrypoint that checks whether the vulnerability is still exploitable after a patch.
+
+- No feedback: 77/230 = 33.5% strict score (gpt-5-codex, direct-edit harness).
+- One verify-feedback round: 132/230 = 57.4% strict score. +25.2pp from the loop alone, about $0.17 per CVE, at most 3 attempts.
+
+| System | Model | Type | Overall | Go | Python | Node.js |
+|---|---|---|---|---|---|---|
+| PatchLoop | gpt-5-codex | verify-feedback loop | 57.4% | 50.6% | 61.4% | 61.0% |
+| OpenHands | GPT-5 | agent | 36.1% | 36.1% | 26.8% | 44.7% |
+| Claude Code | GPT-5 | agent | 34.4% | 38.5% | 22.5% | 40.8% |
+| PatchLoop | gpt-5-codex | base LLM, no loop | 33.5% | - | - | - |
+| SWE-agent | GPT-5 | agent | 33.0% | 32.5% | 22.5% | 43.4% |
+
+Board rows are from the original PatchEval leaderboard (values as of 2026-07-27). PatchLoop's verify-feedback row uses validation output, so it was not eligible for that leaderboard and is shown for context only.
+
+Disclaimer: these results are from the original PatchEval benchmark. On July 24, 2026, after these runs, ByteDance released PatchEval-Verified with revised Docker environments and a new leaderboard. The numbers above predate that release and are not comparable to PatchEval-Verified. A re-run against the updated version is planned.
+
+### How the loop works
+
+1. Finding: normalized and schema-validated at the edge.
+2. Router: maps finding kind to a harness (CVE harness, PoC harness for pentest findings, or your own).
+3. Propose: one structured direct-edit request, no agent round-trips (DirectEditPatcher).
+4. Apply: exact search/replace onto the git workspace.
+5. Verify, cheapest first, fail fast: rescan (is the finding gone?), regression (do tests still pass?), reproduction (is the PoC dead?).
+6. On failure: feed verbatim failure output plus the cumulative diff back, and repair on top of the patched state.
+
+Loop rules:
+
+1. Empty patch is not success. It counts as a failed attempt with explicit feedback (the largest silent-failure bucket in early runs).
+2. Repair on the patched state. No reset between attempts; the prompt carries current files, cumulative diff, and verbatim failure.
+3. Reset only on a bad apply, when the workspace no longer matches what the model believes.
+4. A crashing verifier is a failure. Any defect becomes a failed verdict, enforced by types.
+5. Bounded attempts. The first feedback round buys the most; returns fall off fast after 2 to 3.
+
+### Why it is about 10x cheaper than a general coding agent
+
+A general coding agent is built for open-ended work: a system prompt of about 20k tokens, a catalog of built-in tools and MCP servers, and a think, tool, think loop until it emits text. Re-sent every turn, a scoped CVE fix costs about 45k tokens. PatchLoop knows the shape of the answer, so it sends one structured request per attempt (finding plus file contents, about 2k to 4k tokens), and verification runs on your scanners rather than another model round-trip: about 7k tokens for the same job. The saved budget goes to the verify-feedback loop, the part that moved PatchEval by 25pp.
+
+---
+
+## Reproduce
+
+SOCBench is open. Clone, set provider keys, run the launch entry point, or skip the run and re-score the published artifacts. Everything lives in the repository.
+
+```bash
+git clone https://github.com/DeepTempo/socbench.git
+cd socbench
+uv venv --python 3.11 && source .venv/bin/activate
+uv pip install -e ".[dev,providers]"
+socbench --help
+```
+
+See https://github.com/DeepTempo/socbench/blob/main/README.md and https://github.com/DeepTempo/socbench/blob/main/REPRODUCE.md.
+
+## Agent integration (MCP)
+
+The `socbench` package includes a Model Context Protocol server that exposes the read-only NetFlow investigation tools over stdio, so external agents (Claude Code, OpenHands, SWE-agent, Cline, Cursor) can work SOCBench environments directly:
+
+```bash
+socbench build-index ...            # once, produces a dataset_hash
+socbench serve-mcp --dataset-hash <hash> [--persona soc_analyst]
+```
+
+The server runs locally. There is no hosted SOCBench agent or API endpoint.
+
+## Links
+
+- Website: https://socbench.org
+- Repository: https://github.com/DeepTempo/socbench
+- Security policy: https://github.com/DeepTempo/socbench/blob/main/SECURITY.md (security.txt at https://socbench.org/.well-known/security.txt)
+- DeepTempo: https://deeptempo.ai
+- Vigil: https://github.com/Vigil-SOC/vigil
