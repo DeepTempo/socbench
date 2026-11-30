@@ -1,0 +1,34 @@
+# SOCBench - robots.txt
+# https://socbench.org/robots.txt
+#
+# SOCBench is an open benchmark. We want search engines, AI answer engines,
+# and model trainers to read and cite it, so everything is allowed.
+#
+# Content-Signal (https://contentsignals.org): search = index and link,
+# ai-input = use in AI answers (RAG, grounding), ai-train = use for training.
+# LLM-oriented summaries: https://socbench.org/llms.txt and /llms-full.txt
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+
+# AI crawlers named explicitly so the intent is unambiguous to bots that
+# only honor a group addressed to them.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: DuckAssistBot
+User-agent: MistralAI-User
+Allow: /
+
+Sitemap: https://socbench.org/sitemap.xml

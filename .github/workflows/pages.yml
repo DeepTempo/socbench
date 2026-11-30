@@ -38,7 +38,7 @@ jobs:
         # (user rule: substitute periods / colons / hyphens / parens). Runs
         # before cache-bust to fail early on the raw source.
         run: |
-          if grep -rnE '—|–|&mdash;|&ndash;' $(find docs/website -name '*.html') docs/website/js/*.js; then
+          if grep -rnE '—|–|&mdash;|&ndash;' $(find docs/website -name '*.html' -o -name '*.txt' -o -name '*.xml') docs/website/js/*.js; then
             echo "::error::em-dash / en-dash found in shipped copy. Substitute periods, colons, or hyphens."
             exit 1
           fi

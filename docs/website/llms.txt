@@ -1,0 +1,33 @@
+# SOCBench
+
+> SOCBench is an open benchmark and set of harnesses for AI in cybersecurity operations (SOC work). It scores AI systems on four dimensions: efficacy (F1, precision, recall, verdict accuracy), cost (USD per alert), latency (MTTD, P50, P95), and reliability (completion and defect rate). Two capabilities are live: Detection and Vulnerability detection and patching (PatchLoop). Source is Apache-2.0 at https://github.com/DeepTempo/socbench. Maintained by DeepTempo; contributions welcome.
+
+Key facts:
+
+- Detection: 7 systems scored on 1,205 labeled network-flow evaluation units (sampled from 17,371 units over 757K NetFlow records). LogLM (DeepTempo's encoder-only foundation model) leads at 0.95 verdict F1 for under $0.0001 per alert. Claude Opus 4.7 is the best LLM at 0.93 verdict F1, then Gemini 2.5 Pro (0.88) and GPT-5.4 (0.86). Open-weights results: Foundation-Sec-8B 0.75, Seneca-QwQ-32B 0.73, GLM 5.2 0.48 (27% coverage).
+- PatchLoop: on the original PatchEval benchmark (ByteDance, 230 real-world CVEs in Go, Python, Node.js), one verify-feedback round lifts strict score from 33.5% to 57.4% (+25.2pp) at about $0.17 per CVE, ahead of OpenHands (36.1%), Claude Code (34.4%), and SWE-agent (33.0%) on GPT-5. These predate PatchEval-Verified (released 2026-07-24) and are not comparable to it.
+- Everything is reproducible: same corpus plus same seed gives the same numbers. A smoke run needs no API keys (mock provider) or costs under $10 with real providers.
+
+## Pages
+
+- [Overview](https://socbench.org/): What SOCBench measures, the four scoring dimensions, and the capability roadmap
+- [Detection results](https://socbench.org/detection/): Leaderboard, methodology (7-step pipeline, persona and tool matrix, budgets), F1 vs cost per persona, and run provenance
+- [PatchLoop](https://socbench.org/patchloop/): The vulnerability detection and patching harness, its verification loop, PatchEval results, and why it is about 10x cheaper than a general coding agent
+
+## Source and docs
+
+- [GitHub repository](https://github.com/DeepTempo/socbench): Benchmark harnesses, sample data, scoring pipeline, and this website
+- [README](https://github.com/DeepTempo/socbench/blob/main/README.md): Install, quickstart, CLI reference, and extension points
+- [REPRODUCE.md](https://github.com/DeepTempo/socbench/blob/main/REPRODUCE.md): Step-by-step reproduction of the published runs
+- [PatchLoop README](https://github.com/DeepTempo/socbench/blob/main/src/socbench/patchloop/README.md): Design, usage, and verifier and router seams (TypeScript, MIT)
+
+## Agent integration
+
+- [MCP server](https://github.com/DeepTempo/socbench/blob/main/src/socbench/mcp.py): Run `socbench serve-mcp --dataset-hash <hash> [--persona soc_analyst]` to expose the read-only SOCBench NetFlow tools to any MCP client (Claude Code, OpenHands, SWE-agent, Cline, Cursor) over stdio. Local only; there is no hosted endpoint.
+
+## Optional
+
+- [Full text for LLMs](https://socbench.org/llms-full.txt): All site content in one Markdown file
+- [Security policy](https://github.com/DeepTempo/socbench/blob/main/SECURITY.md): How to report vulnerabilities
+- [DeepTempo](https://deeptempo.ai): Maintainer, makers of LogLM
+- [Vigil](https://github.com/Vigil-SOC/vigil): Open-source AI-SOC that SOCBench grew out of
